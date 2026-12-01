@@ -25,6 +25,10 @@ CMD_LOAD = 'load'
 CMD_SAVE = 'save'
 CMD_RESET = 'reset'
 CMD_LIST = 'list'
+CMDS_FORMAT = {
+    'hex': lambda x: f'0x{x:X}',
+    'bin': lambda x: f'0b{x:b}'
+}
 
 # Token types
 TOKT_VALUE = 0
@@ -596,7 +600,8 @@ def evaluate(tokens):
 def calculate(text: str):
     rpn = shunting_yard(text)
     results = evaluate(rpn)
-    return results
+    return [r.value for r in results]
+
 
 def make_user_function(parameters, expression, variables):
     def function(*args):
@@ -814,6 +819,14 @@ def sandbox(auto_path = None):
                 path = command_argv[1]
                 save_vars(path)
                 return True
+            elif command in CMDS_FORMAT:
+                expression = ' '.join(command_argv[1:])
+                results = calculate(expression)
+                format_func = CMDS_FORMAT[command]
+                formatted_results = [format_func(r) for r in results]
+                print(' '.join(formatted_results))
+                return True
+                
         return False
         
     if auto_path and os.path.exists(auto_path):
@@ -836,7 +849,7 @@ def sandbox(auto_path = None):
                 continue
             
             # Normal evaluation
-            results = [r.value for r in calculate(expression)]
+            results = calculate(expression)
             if len(results) == 1:
                 print(f"= {results[0]}")
             else:
