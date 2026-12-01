@@ -1,5 +1,7 @@
-import json
+import sys
+import os
 import re
+import json
 from typing import Any, Callable
 
 # Constants
@@ -420,7 +422,7 @@ def load_definitions(filename):
         return {}
 
 
-def sandbox():
+def sandbox(auto_path = None):
     user_definitions = {}
     variables = {}
 
@@ -534,6 +536,20 @@ def sandbox():
                 print(user_definitions[name])
             else:
                 print(name)
+            
+    def load_vars(path: str):
+        nonlocal user_definitions
+        loaded_definitions = load_definitions(path)
+        # Add or replace each def
+        for name, expr in loaded_definitions.items():
+            if name in user_definitions:
+                delete_var(name)
+            process_user(expr)
+        list_vars(loaded_definitions.keys())
+        
+    def save_vars(path: str):
+        nonlocal user_definitions
+        save_definitions(path, user_definitions)
         
     def process_command(expression: str):
         global FUNCTIONS
@@ -590,22 +606,19 @@ def sandbox():
                     print(f'Usage: {CMD_LOAD} <file_path>')
                     return True
                 path = command_argv[1]
-                loaded_definitions = load_definitions(path)
-                # Add or replace each def
-                for name, expr in loaded_definitions.items():
-                    if name in user_definitions:
-                        delete_var(name)
-                    process_user(expr)
-                list_vars(loaded_definitions.keys())
+                load_vars(path)
                 return True
             elif command == CMD_SAVE:
                 if command_argc != 2:
                     print(f'Usage: {CMD_SAVE} <file_path>')
                     return True
                 path = command_argv[1]
-                save_definitions(path, user_definitions)
+                save_vars(path)
                 return True
         return False
+        
+    if auto_path and os.path.exists(auto_path):
+        load_vars(auto_path)
             
     while True:
         try:
@@ -634,7 +647,12 @@ def sandbox():
         except KeyboardInterrupt:
             print("\n\nExiting sandbox.")
             break
+    
+    if auto_path:
+        save_vars(auto_path)
 
 
 if __name__ == "__main__":
-    sandbox()
+    argc = len(sys.argv)
+    auto_path = sys.argv[1] if argc >= 2 else None
+    sandbox(auto_path)
