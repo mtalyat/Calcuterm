@@ -2,6 +2,8 @@ import sys
 import os
 import re
 import json
+import math
+import statistics
 from typing import Any, Callable
 
 # Constants
@@ -70,12 +72,163 @@ class Token:
 
 
 # (min args, max args, function)
-FUNCTIONS = {
-    "min": (2, NO_LIMIT, min),
-    "max": (2, NO_LIMIT, max)
+FUNCTIONS_BUILTIN = {
+    # -------------------------
+    # Basic
+    # -------------------------
+    "abs":       (1, 1, abs),
+    "min":       (2, NO_LIMIT, min),
+    "max":       (2, NO_LIMIT, max),
+    "sum":       (1, NO_LIMIT, lambda *x: sum(x)),
+    "round":     (1, 2, round),
+    "pow":       (2, 3, pow),
+    "divmod":    (2, 2, divmod),
+    "clamp":     (3, 3, lambda x, a, b: max(a, min(x, b))),
+    "sign":      (1, 1, lambda x: (x > 0) - (x < 0)),
+
+    # -------------------------
+    # Powers and roots
+    # -------------------------
+    "sqrt":      (1, 1, math.sqrt),
+    "isqrt":     (1, 1, math.isqrt),
+    "exp":       (1, 1, math.exp),
+    "exp2":      (1, 1, lambda x: 2 ** x),
+    "expm1":     (1, 1, math.expm1),
+
+    # -------------------------
+    # Logarithms
+    # -------------------------
+    "log":       (1, 2, math.log),
+    "log2":      (1, 1, math.log2),
+    "log10":     (1, 1, math.log10),
+    "log1p":     (1, 1, math.log1p),
+
+    # -------------------------
+    # Trigonometry
+    # -------------------------
+    "sin":       (1, 1, math.sin),
+    "cos":       (1, 1, math.cos),
+    "tan":       (1, 1, math.tan),
+
+    "asin":      (1, 1, math.asin),
+    "acos":      (1, 1, math.acos),
+    "atan":      (1, 1, math.atan),
+    "atan2":     (2, 2, math.atan2),
+
+    # -------------------------
+    # Hyperbolic
+    # -------------------------
+    "sinh":      (1, 1, math.sinh),
+    "cosh":      (1, 1, math.cosh),
+    "tanh":      (1, 1, math.tanh),
+
+    "asinh":     (1, 1, math.asinh),
+    "acosh":     (1, 1, math.acosh),
+    "atanh":     (1, 1, math.atanh),
+
+    # -------------------------
+    # Angle conversion
+    # -------------------------
+    "degrees":   (1, 1, math.degrees),
+    "radians":   (1, 1, math.radians),
+
+    # -------------------------
+    # Rounding and fractions
+    # -------------------------
+    "ceil":      (1, 1, math.ceil),
+    "floor":     (1, 1, math.floor),
+    "trunc":     (1, 1, math.trunc),
+    "modf":      (1, 1, math.modf),
+    "frexp":     (1, 1, math.frexp),
+    "ldexp":     (2, 2, math.ldexp),
+
+    # -------------------------
+    # Arithmetic helpers
+    # -------------------------
+    "fmod":      (2, 2, math.fmod),
+    "remainder": (2, 2, math.remainder),
+    "copysign":  (2, 2, math.copysign),
+    "hypot":     (1, NO_LIMIT, math.hypot),
+    "nextafter": (2, 2, math.nextafter),
+    "ulp":       (1, 1, math.ulp),
+
+    # -------------------------
+    # Factorials and combinatorics
+    # -------------------------
+    "factorial": (1, 1, math.factorial),
+    "comb":      (2, 2, math.comb),
+    "perm":      (2, 2, math.perm),
+    "gcd":       (2, NO_LIMIT, math.gcd),
+    "lcm":       (2, NO_LIMIT, math.lcm),
+
+    # -------------------------
+    # Floating-point utilities
+    # -------------------------
+    "isfinite":  (1, 1, math.isfinite),
+    "isinf":     (1, 1, math.isinf),
+    "isnan":     (1, 1, math.isnan),
+    "isclose":   (2, 4, math.isclose),
+    "fsum":      (1, NO_LIMIT, lambda *x: math.fsum(x)),
+    "prod":      (1, NO_LIMIT, math.prod),
+
+    # -------------------------
+    # Statistics
+    # -------------------------
+    "mean":      (1, NO_LIMIT, lambda *x: statistics.mean(x)),
+    "fmean":     (1, NO_LIMIT, lambda *x: statistics.fmean(x)),
+    "median":    (1, NO_LIMIT, lambda *x: statistics.median(x)),
+    "median_low":  (1, NO_LIMIT, lambda *x: statistics.median_low(x)),
+    "median_high": (1, NO_LIMIT, lambda *x: statistics.median_high(x)),
+    "mode":      (1, NO_LIMIT, lambda *x: statistics.mode(x)),
+    "variance":  (2, NO_LIMIT, lambda *x: statistics.variance(x)),
+    "pvariance": (1, NO_LIMIT, lambda *x: statistics.pvariance(x)),
+    "stdev":     (2, NO_LIMIT, lambda *x: statistics.stdev(x)),
+    "pstdev":    (1, NO_LIMIT, lambda *x: statistics.pstdev(x)),
+    "geomean":   (1, NO_LIMIT, lambda *x: statistics.geometric_mean(x)),
+    "harmonic":  (1, NO_LIMIT, lambda *x: statistics.harmonic_mean(x)),
+
+    # -------------------------
+    # Special functions
+    # -------------------------
+    "gamma":     (1, 1, math.gamma),
+    "lgamma":    (1, 1, math.lgamma),
+    "erf":       (1, 1, math.erf),
+    "erfc":      (1, 1, math.erfc),
+
+    # -------------------------
+    # Interpolation
+    # -------------------------
+    "lerp":      (3, 3, lambda a, b, t: a + (b - a) * t),
 }
 
-FUNCTIONS_BUILTIN = set(FUNCTIONS.keys())
+# Built-in variables
+VARIABLES_BUILTIN = {
+    # -------------------------
+    # Mathematical constants
+    # -------------------------
+    "pi":       math.pi,
+    "e":        math.e,
+    "tau":      math.tau,
+    "phi":      (1 + math.sqrt(5)) / 2,
+
+    # -------------------------
+    # Infinity and special values
+    # -------------------------
+    "inf":      math.inf,
+    "nan":      math.nan,
+
+    # -------------------------
+    # Angle conversions
+    # -------------------------
+    "deg_to_rad": math.pi / 180,
+    "rad_to_deg": 180 / math.pi,
+}
+
+def reset_builtin():
+    global FUNCTIONS, FUNCTIONS_BUILTIN, VARIABLES, VARIABLES_BUILTIN
+    FUNCTIONS = FUNCTIONS_BUILTIN.copy()
+    VARIABLES = VARIABLES_BUILTIN.copy()
+reset_builtin()
 
 # (precedence, associativity, function)
 OPERATORS = {
@@ -88,12 +241,8 @@ OPERATORS = {
     "u-": (4, OP_ASSO_RIGHT, lambda x: -x),
 }
 
-
 # Tokenize
-def tokenize(expression, variables=None):
-    if variables is None:
-        variables = {}
-
+def tokenize(expression):
     tokens = []
     position = 0
 
@@ -126,11 +275,11 @@ def tokenize(expression, variables=None):
                     name,
                     action=FUNCTIONS[name][2]
                 )
-            elif name in variables:
+            elif name in VARIABLES:
                 token = Token(
                     TOKT_VALUE,
                     name,
-                    value=variables[name]
+                    value=VARIABLES[name]
                 )
             else:
                 raise ValueError(f"Unknown identifier: '{name}'")
@@ -157,8 +306,8 @@ def tokenize(expression, variables=None):
 
 
 # Shunting Yard
-def shunting_yard(expression, variables=None):
-    tokens = tokenize(expression, variables)
+def shunting_yard(expression):
+    tokens = tokenize(expression)
 
     output = []
     stack = []
@@ -424,7 +573,6 @@ def load_definitions(filename):
 
 def sandbox(auto_path = None):
     user_definitions = {}
-    variables = {}
 
     print("\nExpression Sandbox")
     print(f"Enter an expression to evaluate, or '{CMD_QUIT}' to exit.")
@@ -487,7 +635,8 @@ def sandbox(auto_path = None):
         return True
         
     def process_variable(expression: str):
-        nonlocal user_definitions, variables
+        global VARIABLES
+        nonlocal user_definitions
         
         # Check for variable assignment
         assignment = re.fullmatch(
@@ -504,10 +653,10 @@ def sandbox(auto_path = None):
         
         expression = assignment.group(2)
 
-        rpn = shunting_yard(expression, variables)
+        rpn = shunting_yard(expression)
         result = evaluate(rpn)[0].value
 
-        variables[name] = result
+        VARIABLES[name] = result
         return True
         
     def process_user(expression: str):
@@ -520,12 +669,12 @@ def sandbox(auto_path = None):
         return False
         
     def delete_var(name: str):
-        global FUNCTIONS
-        nonlocal user_definitions, variables
+        global FUNCTIONS, VARIABLES
+        nonlocal user_definitions
         
         del user_definitions[name]
-        if var_name in variables:
-            del variables[name]
+        if var_name in VARIABLES:
+            del VARIABLES[name]
         if var_name in FUNCTIONS:
             del FUNCTIONS[name]
             
@@ -552,8 +701,8 @@ def sandbox(auto_path = None):
         save_definitions(path, user_definitions)
         
     def process_command(expression: str):
-        global FUNCTIONS
-        nonlocal user_definitions, variables
+        global FUNCTIONS, VARIABLES
+        nonlocal user_definitions
         
         command_argv = expression.split(' ')
         command_argc = len(command_argv)
@@ -579,14 +728,7 @@ def sandbox(auto_path = None):
                 else:
                     # Delete all vars and user defs
                     user_definitions.clear()
-                    variables.clear()
-                    # Only clear non-builtin funcs
-                    to_del = []
-                    for func in FUNCTIONS:
-                        if func not in FUNCTIONS_BUILTIN:
-                            to_del.append(func)
-                    for func in to_del:
-                        del FUNCTIONS[func]
+                    reset_builtin()
                 return True
             elif command == CMD_LIST:
                 if command_argc < 1 or command_argc > 2:
