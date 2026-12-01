@@ -278,7 +278,9 @@ OPERATORS = {
 }
 
 
-PATTERN_STR_NUMBER = r'\d+(?:\.\d+)?'
+PATTERN_STR_HEX = '0x'
+PATTERN_STR_BIN = '0b'
+PATTERN_STR_NUMBER = fr'(?:{PATTERN_STR_HEX}[a-fA-F0-9]+|{PATTERN_STR_BIN}[01]+|\d+(?:\.\d+)?)'
 PATTERN_STR_IDENTIFIER = r'[a-zA-Z_]\w*'
 PATTERN_STR_SYMBOL = f'(?:{"|".join(re.escape(op) for op in sorted(OPERATORS, key=len, reverse=True))})'
 
@@ -304,10 +306,14 @@ def tokenize(expression):
 
         # Number
         if re.fullmatch(PATTERN_STR_NUMBER, text):
-            value = float(text)
-
-            if value.is_integer():
-                value = int(value)
+            if text.startswith(PATTERN_STR_BIN):
+                value = int(text, 2)
+            elif text.startswith(PATTERN_STR_HEX):
+                value = int(text, 16)
+            else:
+                value = float(text)
+                if value.is_integer():
+                    value = int(value)
 
             token = Token(TOKT_VALUE, text, value=value)
 
