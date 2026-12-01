@@ -591,7 +591,12 @@ def evaluate(tokens):
         )
 
     return stack
+    
 
+def calculate(text: str):
+    rpn = shunting_yard(text)
+    results = evaluate(rpn)
+    return results
 
 def make_user_function(parameters, expression, variables):
     def function(*args):
@@ -831,9 +836,11 @@ def sandbox(auto_path = None):
                 continue
             
             # Normal evaluation
-            rpn = shunting_yard(expression)
-            result = evaluate(rpn)[0].value
-            print(f"= {result}")
+            results = [r.value for r in calculate(expression)]
+            if len(results) == 1:
+                print(f"= {results[0]}")
+            else:
+                print(f"= [{', '.join(results)}]")
 
         except (KeyError, ValueError, ZeroDivisionError, OverflowError) as e:
             print(f"Error: {e}")
