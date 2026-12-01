@@ -39,14 +39,6 @@ TOKT_STRS = [
     'syntax'
 ]
 
-PATTERN_STR_NUMBER = r'\d+(?:\.\d+)?'
-PATTERN_STR_IDENTIFIER = r'[a-zA-Z_]\w*'
-PATTERN_STR_SYMBOL = r'[()\[\]+\-*/%^,]'
-
-PATTERN_TOKEN = re.compile(
-    fr'{PATTERN_STR_NUMBER}|{PATTERN_STR_IDENTIFIER}|{PATTERN_STR_SYMBOL}'
-)
-
 
 class Token:
     type: int
@@ -89,6 +81,7 @@ FUNCTIONS_BUILTIN = {
     # -------------------------
     # Powers and roots
     # -------------------------
+    "pow":       (1, 2, math.pow),
     "sqrt":      (1, 1, math.sqrt),
     "isqrt":     (1, 1, math.isqrt),
     "exp":       (1, 1, math.exp),
@@ -231,15 +224,68 @@ def reset_builtin():
 reset_builtin()
 
 # (precedence, associativity, function)
+# (precedence, associativity, function)
 OPERATORS = {
-    "+":  (1, OP_ASSO_LEFT,  lambda x, y: x + y),
-    "-":  (1, OP_ASSO_LEFT,  lambda x, y: x - y),
-    "*":  (2, OP_ASSO_LEFT,  lambda x, y: x * y),
-    "/":  (2, OP_ASSO_LEFT,  lambda x, y: x / y),
-    "%":  (2, OP_ASSO_LEFT,  lambda x, y: x % y),
-    "^":  (3, OP_ASSO_RIGHT, lambda x, y: x ** y),
-    "u-": (4, OP_ASSO_RIGHT, lambda x: -x),
+    # -------------------------
+    # Logical
+    # -------------------------
+    "or":       (1, OP_ASSO_LEFT,  lambda x, y: x or y),
+    "and":      (2, OP_ASSO_LEFT,  lambda x, y: x and y),
+    "not":      (3, OP_ASSO_RIGHT, lambda x: not x),
+
+    # -------------------------
+    # Comparisons
+    # -------------------------
+    "==":       (4, OP_ASSO_LEFT,  lambda x, y: x == y),
+    "!=":       (4, OP_ASSO_LEFT,  lambda x, y: x != y),
+    "<":        (4, OP_ASSO_LEFT,  lambda x, y: x < y),
+    "<=":       (4, OP_ASSO_LEFT,  lambda x, y: x <= y),
+    ">":        (4, OP_ASSO_LEFT,  lambda x, y: x > y),
+    ">=":       (4, OP_ASSO_LEFT,  lambda x, y: x >= y),
+
+    # -------------------------
+    # Bitwise
+    # -------------------------
+    "|":        (5, OP_ASSO_LEFT,  lambda x, y: x | y),
+    "^":        (6, OP_ASSO_LEFT,  lambda x, y: x ^ y),
+    "&":        (7, OP_ASSO_LEFT,  lambda x, y: x & y),
+    "<<":       (8, OP_ASSO_LEFT,  lambda x, y: x << y),
+    ">>":       (8, OP_ASSO_LEFT,  lambda x, y: x >> y),
+
+    # -------------------------
+    # Arithmetic
+    # -------------------------
+    "+":        (9, OP_ASSO_LEFT,  lambda x, y: x + y),
+    "-":        (9, OP_ASSO_LEFT,  lambda x, y: x - y),
+
+    "*":        (10, OP_ASSO_LEFT, lambda x, y: x * y),
+    "@":        (10, OP_ASSO_LEFT, lambda x, y: x @ y),
+    "/":        (10, OP_ASSO_LEFT, lambda x, y: x / y),
+    "//":       (10, OP_ASSO_LEFT, lambda x, y: x // y),
+    "%":        (10, OP_ASSO_LEFT, lambda x, y: x % y),
+
+    # -------------------------
+    # Unary
+    # -------------------------
+    "u+":       (11, OP_ASSO_RIGHT, lambda x: +x),
+    "u-":       (11, OP_ASSO_RIGHT, lambda x: -x),
+    "~":        (11, OP_ASSO_RIGHT, lambda x: ~x),
+
+    # -------------------------
+    # Exponentiation
+    # -------------------------
+    "**":       (12, OP_ASSO_RIGHT, lambda x, y: x ** y),
 }
+
+
+PATTERN_STR_NUMBER = r'\d+(?:\.\d+)?'
+PATTERN_STR_IDENTIFIER = r'[a-zA-Z_]\w*'
+PATTERN_STR_SYMBOL = f'(?:{"|".join(re.escape(op) for op in sorted(OPERATORS, key=len, reverse=True))})'
+
+PATTERN_TOKEN = re.compile(
+    fr'{PATTERN_STR_NUMBER}|{PATTERN_STR_IDENTIFIER}|{PATTERN_STR_SYMBOL}'
+)
+
 
 # Tokenize
 def tokenize(expression):
@@ -779,7 +825,7 @@ def sandbox(auto_path = None):
                 continue
             
             # Normal evaluation
-            rpn = shunting_yard(expression, variables)
+            rpn = shunting_yard(expression)
             result = evaluate(rpn)[0].value
             print(f"= {result}")
 
