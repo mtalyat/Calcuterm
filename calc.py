@@ -287,14 +287,18 @@ PATTERN_STR_BIN = '0b'
 PATTERN_STR_NUMBER = fr'(?:{PATTERN_STR_HEX}[a-fA-F0-9]+|{PATTERN_STR_BIN}[01]+|\d+(?:\.\d+)?)'
 PATTERN_STR_IDENTIFIER = r'[a-zA-Z_]\w*'
 PATTERN_STR_SYMBOL = f'(?:{"|".join(re.escape(op) for op in sorted(OPERATORS, key=len, reverse=True))})'
+PATTERN_STR_SYNTAX = r'[()\[\],]'
 
 PATTERN_TOKEN = re.compile(
-    fr'{PATTERN_STR_NUMBER}|{PATTERN_STR_IDENTIFIER}|{PATTERN_STR_SYMBOL}'
+    fr'{PATTERN_STR_NUMBER}|{PATTERN_STR_IDENTIFIER}|{PATTERN_STR_SYMBOL}|{PATTERN_STR_SYNTAX}'
 )
 
 
 # Tokenize
-def tokenize(expression):
+def tokenize(expression, variables = None):
+    global VARIABLES
+    if variables is None:
+        variables = VARIABLES
     tokens = []
     position = 0
 
@@ -331,11 +335,11 @@ def tokenize(expression):
                     name,
                     action=FUNCTIONS[name][2]
                 )
-            elif name in VARIABLES:
+            elif name in variables:
                 token = Token(
                     TOKT_VALUE,
                     name,
-                    value=VARIABLES[name]
+                    value=variables[name]
                 )
             else:
                 raise ValueError(f"Unknown identifier: '{name}'")
@@ -362,8 +366,8 @@ def tokenize(expression):
 
 
 # Shunting Yard
-def shunting_yard(expression):
-    tokens = tokenize(expression)
+def shunting_yard(expression, variables = None):
+    tokens = tokenize(expression, variables)
 
     output = []
     stack = []
@@ -603,10 +607,11 @@ def calculate(text: str):
     return [r.value for r in results]
 
 
-def make_user_function(parameters, expression, variables):
+def make_user_function(parameters, expression):
     def function(*args):
+        global VARIABLES
         # Start with the current global variables
-        local_variables = variables.copy()
+        local_variables = VARIABLES.copy()
 
         # Add the function's parameters
         local_variables.update(zip(parameters, args))
@@ -630,6 +635,8 @@ def load_definitions(filename):
         with open(filename, "r") as file:
             return json.load(file)
     except FileNotFoundError:
+        return {}
+    except Exception:
         return {}
 
 
@@ -684,8 +691,7 @@ def sandbox(auto_path = None):
         # Create and register the function
         action = make_user_function(
             parameters,
-            function_expression,
-            variables
+            function_expression
         )
     
         FUNCTIONS[name] = (
@@ -735,9 +741,9 @@ def sandbox(auto_path = None):
         nonlocal user_definitions
         
         del user_definitions[name]
-        if var_name in VARIABLES:
+        if name in VARIABLES:
             del VARIABLES[name]
-        if var_name in FUNCTIONS:
+        if name in FUNCTIONS:
             del FUNCTIONS[name]
             
     def list_vars(names: list[str]):
