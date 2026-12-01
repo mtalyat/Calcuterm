@@ -518,11 +518,22 @@ def sandbox():
         return False
         
     def delete_var(name: str):
-        del user_definitions[var_name]
+        global FUNCTIONS
+        nonlocal user_definitions, variables
+        
+        del user_definitions[name]
         if var_name in variables:
-            del variables[var_name]
+            del variables[name]
         if var_name in FUNCTIONS:
-            del FUNCTIONS[var_name]
+            del FUNCTIONS[name]
+            
+    def list_vars(names: list[str]):
+        nonlocal user_definitions
+        for name in names:
+            if name in user_definitions:
+                print(user_definitions[name])
+            else:
+                print(name)
         
     def process_command(expression: str):
         global FUNCTIONS
@@ -570,10 +581,9 @@ def sandbox():
                     var_name = command_argv[1]
                     if var_name not in user_definitions:
                         raise KeyError(f'"{var_name}" is not a defined user variable')
-                    print(user_definitions[var_name])
+                    list_vars([var_name])
                 else:
-                    for user_def in user_definitions.values():
-                        print(user_def)
+                    list_vars(user_definitions.keys())
                 return True
             elif command == CMD_LOAD:
                 if command_argc != 2:
@@ -586,6 +596,7 @@ def sandbox():
                     if name in user_definitions:
                         delete_var(name)
                     process_user(expr)
+                list_vars(loaded_definitions.keys())
                 return True
             elif command == CMD_SAVE:
                 if command_argc != 2:
