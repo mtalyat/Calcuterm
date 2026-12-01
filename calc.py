@@ -783,7 +783,7 @@ def sandbox(auto_path = None):
             result = evaluate(rpn)[0].value
             print(f"= {result}")
 
-        except (ValueError, ZeroDivisionError, OverflowError) as e:
+        except (KeyError, ValueError, ZeroDivisionError, OverflowError) as e:
             print(f"Error: {e}")
 
         except KeyboardInterrupt:
