@@ -108,6 +108,18 @@ class Token:
         return f'Token({TOKT_STRS[self.type]}, "{self.text}"{value_str})'
 
 
+class UserResult:
+    value: Any
+    success: bool
+
+    def __init__(self, value: Any = 0.0, success: bool = False):
+        self.value = value
+        self.success = success
+
+    def __bool__(self):
+        return self.success
+
+
 # (min args, max args, function)
 FUNCTIONS_BUILTIN = {
     # -------------------------
@@ -696,9 +708,11 @@ def sandbox(auto_path = None):
         print(color(GRAY, '  ' + '-' * 58))
 
     print_header()
+
+    def print_output(value):
+        print(color(GRAY, '< ') + color(YELLOW, str(value)))
     
-    
-    def process_function(expression: str):
+    def process_function(expression: str) -> UserResult:
         global FUNCTIONS
         nonlocal user_definitions
         
@@ -709,7 +723,7 @@ def sandbox(auto_path = None):
         )
         
         if not function_definition:
-            return False
+            return UserResult()
 
         name = function_definition.group(1).lower()
         parameters_text = function_definition.group(2)
@@ -750,9 +764,9 @@ def sandbox(auto_path = None):
             action
         )
     
-        return True
+        return UserResult(value=expression, success=True)
         
-    def process_variable(expression: str):
+    def process_variable(expression: str) -> UserResult:
         global VARIABLES
         nonlocal user_definitions
         
@@ -763,7 +777,7 @@ def sandbox(auto_path = None):
         )
 
         if not assignment:
-            return False
+            return UserResult()
             
         name = assignment.group(1).lower()
         
@@ -775,16 +789,18 @@ def sandbox(auto_path = None):
         result = evaluate(rpn)[0].value
 
         VARIABLES[name] = result
-        return True
+        return UserResult(value=result, success=True)
         
-    def process_user(expression: str):
-        if process_function(expression):
-            return True
+    def process_user(expression: str) -> UserResult:
+        result = process_function(expression)
+        if result.success:
+            return result
 
-        if process_variable(expression):
-            return True
+        result = process_variable(expression)
+        if result.success:
+            return result
             
-        return False
+        return UserResult()
         
     def delete_var(name: str):
         global FUNCTIONS, VARIABLES
@@ -931,7 +947,9 @@ def sandbox(auto_path = None):
         
     if auto_path and os.path.exists(auto_path):
         load_vars(auto_path)
-            
+
+    result = False
+    value = 0.0
     while True:
         try:
             prompt = f'{color(CYAN, ">")} '
@@ -944,17 +962,22 @@ def sandbox(auto_path = None):
                 break
             if result == True:
                 continue
-                
+
+            # Process user-defined functions and variables
             result = process_user(expression)
-            if result == True:
-                continue
-            
-            # Normal evaluation
-            results = calculate(expression)
-            if len(results) == 1:
-                print(f'  {color(GREEN, "=")} {color(YELLOW, str(results[0]))}')
+            if result.success:
+                value = result.value
             else:
-                print(f'  {color(GREEN, "=")} {color(YELLOW, "[" + ", ".join(results) + "]")}')
+                # Process normal evaluation
+                results = calculate(expression)
+                if len(results) == 1:
+                    value = results[0]
+                else:
+                    value = f'[{", ".join(map(str, results))}]'
+            
+            # Print result
+            print_output(value)
+            
 
         except (KeyError, ValueError, ZeroDivisionError, OverflowError) as e:
             print(color(RED, f'[error] {e}'))
