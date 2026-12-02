@@ -19,6 +19,7 @@ When a json file is passed into the program, it will automatically load and save
 | `reset <name>` | Deletes a specific user definition. |
 | `list` | List all user definitions. |
 | `list <name>` | List a specific user definition. |
+| `clear` | Clears the screen. |
 | `hex <expression>` | Prints the result of the expression as a hexidecimal number. |
 | `bin <expression>` | Prints the result of the expression as a binary number. |
 

@@ -4,10 +4,14 @@ import re
 import json
 import math
 import statistics
+import subprocess
 from typing import Any, Callable
 
 # Constants
 NO_LIMIT = -1
+
+# OS-specific
+OS_CLEAR = 'cls' if os.name == 'nt' else 'clear'
 
 # Associativity
 OP_ASSO_LEFT = 0
@@ -25,6 +29,7 @@ CMD_LOAD = 'load'
 CMD_SAVE = 'save'
 CMD_RESET = 'reset'
 CMD_LIST = 'list'
+CMD_CLEAR = 'clear'
 CMDS_FORMAT = {
     'hex': lambda x: f'0x{x:X}',
     'bin': lambda x: f'0b{x:b}'
@@ -824,6 +829,12 @@ def sandbox(auto_path = None):
                     return True
                 path = command_argv[1]
                 save_vars(path)
+                return True
+            elif command == CMD_CLEAR:
+                if command_argc != 1:
+                    print(f'Usage: {CMD_CLEAR}')
+                    return True
+                subprocess.run(OS_CLEAR, shell=True)
                 return True
             elif command in CMDS_FORMAT:
                 expression = ' '.join(command_argv[1:])
