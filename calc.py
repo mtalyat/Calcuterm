@@ -120,15 +120,92 @@ class UserResult:
         return self.success
 
 
+def _normalize_variadic_args(*args):
+    if len(args) == 1 and isinstance(args[0], (list, tuple)):
+        return tuple(args[0])
+    return args
+
+
+def _build_array(*items):
+    return list(items)
+
+
+def _is_vector(value):
+    return isinstance(value, list) and all(not isinstance(item, list) for item in value)
+
+
+def _is_matrix(value):
+    if not isinstance(value, list) or not value:
+        return False
+    if not all(isinstance(row, list) for row in value):
+        return False
+    row_length = len(value[0])
+    return all(len(row) == row_length for row in value)
+
+
+def _apply_unary_elementwise(value, operation):
+    if isinstance(value, list):
+        return [_apply_unary_elementwise(item, operation) for item in value]
+    return operation(value)
+
+
+def _apply_binary_elementwise(left, right, operation):
+    if isinstance(left, list) and isinstance(right, list):
+        if len(left) != len(right):
+            raise ValueError("Array size mismatch")
+        return [
+            _apply_binary_elementwise(l, r, operation)
+            for l, r in zip(left, right)
+        ]
+    if isinstance(left, list):
+        return [_apply_binary_elementwise(item, right, operation) for item in left]
+    if isinstance(right, list):
+        return [_apply_binary_elementwise(left, item, operation) for item in right]
+    return operation(left, right)
+
+
+def _dot_product(left, right):
+    if len(left) != len(right):
+        raise ValueError("Vector size mismatch")
+    return sum(l * r for l, r in zip(left, right))
+
+
+def _matrix_multiply(left, right):
+    if _is_vector(left) and _is_vector(right):
+        return _dot_product(left, right)
+
+    if _is_matrix(left) and _is_vector(right):
+        if len(left[0]) != len(right):
+            raise ValueError("Matrix/vector dimension mismatch")
+        return [_dot_product(row, right) for row in left]
+
+    if _is_vector(left) and _is_matrix(right):
+        if len(left) != len(right):
+            raise ValueError("Vector/matrix dimension mismatch")
+        columns = list(zip(*right))
+        return [_dot_product(left, list(column)) for column in columns]
+
+    if _is_matrix(left) and _is_matrix(right):
+        if len(left[0]) != len(right):
+            raise ValueError("Matrix dimension mismatch")
+        columns = list(zip(*right))
+        return [
+            [_dot_product(row, list(column)) for column in columns]
+            for row in left
+        ]
+
+    raise ValueError("Matrix multiplication requires vectors or 2D matrices")
+
+
 # (min args, max args, function)
 FUNCTIONS_BUILTIN = {
     # -------------------------
     # Basic
     # -------------------------
     "abs":       (1, 1, abs),
-    "min":       (2, NO_LIMIT, min),
-    "max":       (2, NO_LIMIT, max),
-    "sum":       (1, NO_LIMIT, lambda *x: sum(x)),
+    "min":       (1, NO_LIMIT, lambda *x: min(_normalize_variadic_args(*x))),
+    "max":       (1, NO_LIMIT, lambda *x: max(_normalize_variadic_args(*x))),
+    "sum":       (1, NO_LIMIT, lambda *x: sum(_normalize_variadic_args(*x))),
     "round":     (1, 2, round),
     "pow":       (2, 3, pow),
     "divmod":    (2, 2, divmod),
@@ -218,24 +295,24 @@ FUNCTIONS_BUILTIN = {
     "isinf":     (1, 1, math.isinf),
     "isnan":     (1, 1, math.isnan),
     "isclose":   (2, 4, math.isclose),
-    "fsum":      (1, NO_LIMIT, lambda *x: math.fsum(x)),
-    "prod":      (1, NO_LIMIT, math.prod),
+    "fsum":      (1, NO_LIMIT, lambda *x: math.fsum(_normalize_variadic_args(*x))),
+    "prod":      (1, NO_LIMIT, lambda *x: math.prod(_normalize_variadic_args(*x))),
 
     # -------------------------
     # Statistics
     # -------------------------
-    "mean":      (1, NO_LIMIT, lambda *x: statistics.mean(x)),
-    "fmean":     (1, NO_LIMIT, lambda *x: statistics.fmean(x)),
-    "median":    (1, NO_LIMIT, lambda *x: statistics.median(x)),
-    "median_low":  (1, NO_LIMIT, lambda *x: statistics.median_low(x)),
-    "median_high": (1, NO_LIMIT, lambda *x: statistics.median_high(x)),
-    "mode":      (1, NO_LIMIT, lambda *x: statistics.mode(x)),
-    "variance":  (2, NO_LIMIT, lambda *x: statistics.variance(x)),
-    "pvariance": (1, NO_LIMIT, lambda *x: statistics.pvariance(x)),
-    "stdev":     (2, NO_LIMIT, lambda *x: statistics.stdev(x)),
-    "pstdev":    (1, NO_LIMIT, lambda *x: statistics.pstdev(x)),
-    "geomean":   (1, NO_LIMIT, lambda *x: statistics.geometric_mean(x)),
-    "harmonic":  (1, NO_LIMIT, lambda *x: statistics.harmonic_mean(x)),
+    "mean":      (1, NO_LIMIT, lambda *x: statistics.mean(_normalize_variadic_args(*x))),
+    "fmean":     (1, NO_LIMIT, lambda *x: statistics.fmean(_normalize_variadic_args(*x))),
+    "median":    (1, NO_LIMIT, lambda *x: statistics.median(_normalize_variadic_args(*x))),
+    "median_low":  (1, NO_LIMIT, lambda *x: statistics.median_low(_normalize_variadic_args(*x))),
+    "median_high": (1, NO_LIMIT, lambda *x: statistics.median_high(_normalize_variadic_args(*x))),
+    "mode":      (1, NO_LIMIT, lambda *x: statistics.mode(_normalize_variadic_args(*x))),
+    "variance":  (2, NO_LIMIT, lambda *x: statistics.variance(_normalize_variadic_args(*x))),
+    "pvariance": (1, NO_LIMIT, lambda *x: statistics.pvariance(_normalize_variadic_args(*x))),
+    "stdev":     (2, NO_LIMIT, lambda *x: statistics.stdev(_normalize_variadic_args(*x))),
+    "pstdev":    (1, NO_LIMIT, lambda *x: statistics.pstdev(_normalize_variadic_args(*x))),
+    "geomean":   (1, NO_LIMIT, lambda *x: statistics.geometric_mean(_normalize_variadic_args(*x))),
+    "harmonic":  (1, NO_LIMIT, lambda *x: statistics.harmonic_mean(_normalize_variadic_args(*x))),
 
     # -------------------------
     # Special functions
@@ -312,26 +389,26 @@ OPERATORS = {
     # -------------------------
     # Arithmetic
     # -------------------------
-    "+":        (9, OP_ASSO_LEFT,  lambda x, y: x + y),
-    "-":        (9, OP_ASSO_LEFT,  lambda x, y: x - y),
+    "+":        (9, OP_ASSO_LEFT,  lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a + b)),
+    "-":        (9, OP_ASSO_LEFT,  lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a - b)),
 
-    "*":        (10, OP_ASSO_LEFT, lambda x, y: x * y),
-    "@":        (10, OP_ASSO_LEFT, lambda x, y: x @ y),
-    "/":        (10, OP_ASSO_LEFT, lambda x, y: x / y),
-    "//":       (10, OP_ASSO_LEFT, lambda x, y: x // y),
-    "%":        (10, OP_ASSO_LEFT, lambda x, y: x % y),
+    "*":        (10, OP_ASSO_LEFT, lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a * b)),
+    "@":        (10, OP_ASSO_LEFT, _matrix_multiply),
+    "/":        (10, OP_ASSO_LEFT, lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a / b)),
+    "//":       (10, OP_ASSO_LEFT, lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a // b)),
+    "%":        (10, OP_ASSO_LEFT, lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a % b)),
 
     # -------------------------
     # Unary
     # -------------------------
-    "u+":       (11, OP_ASSO_RIGHT, lambda x: +x),
-    "u-":       (11, OP_ASSO_RIGHT, lambda x: -x),
-    "~":        (11, OP_ASSO_RIGHT, lambda x: ~x),
+    "u+":       (11, OP_ASSO_RIGHT, lambda x: _apply_unary_elementwise(x, lambda value: +value)),
+    "u-":       (11, OP_ASSO_RIGHT, lambda x: _apply_unary_elementwise(x, lambda value: -value)),
+    "~":        (11, OP_ASSO_RIGHT, lambda x: _apply_unary_elementwise(x, lambda value: ~value)),
 
     # -------------------------
     # Exponentiation
     # -------------------------
-    "**":       (12, OP_ASSO_RIGHT, lambda x, y: x ** y),
+    "**":       (12, OP_ASSO_RIGHT, lambda x, y: _apply_binary_elementwise(x, y, lambda a, b: a ** b)),
 }
 
 
@@ -439,7 +516,7 @@ def shunting_yard(expression, variables = None):
         # Function
         elif token.type == TOKT_FUNC:
 
-            if i + 1 >= len(tokens) or tokens[i + 1].text not in SYN_OPEN:
+            if i + 1 >= len(tokens) or tokens[i + 1].text != "(":
                 raise ValueError(f"Expected '(' after function: {token.text}")
 
             stack.append(token)
@@ -491,6 +568,7 @@ def shunting_yard(expression, variables = None):
             frames.append({
                 "open": token.text,
                 "function": function,
+                "is_array": token.text == "[" and function is None,
                 "commas": 0
             })
 
@@ -500,7 +578,13 @@ def shunting_yard(expression, variables = None):
             while stack and stack[-1].text not in SYN_OPEN:
                 output.append(stack.pop())
 
-            if not frames or frames[-1]["function"] is None:
+            if (
+                not frames
+                or (
+                    frames[-1]["function"] is None
+                    and not frames[-1]["is_array"]
+                )
+            ):
                 raise ValueError("Unexpected comma")
 
             if (
@@ -523,10 +607,15 @@ def shunting_yard(expression, variables = None):
             if SYN_MATCH[token.text] != frame["open"]:
                 raise ValueError("Mismatched parentheses")
 
+            is_empty_array = (
+                frame["is_array"]
+                and previous is not None
+                and previous.text == frame["open"]
+            )
             if (
                 previous is None
-                or previous.text in SYN_OPEN
                 or previous.text == SYN_SEPARATOR
+                or (previous.text in SYN_OPEN and not is_empty_array)
             ):
                 raise ValueError("Missing expression or function argument")
 
@@ -540,6 +629,25 @@ def shunting_yard(expression, variables = None):
 
             frame = frames.pop()
             function = frame["function"]
+            is_array = frame["is_array"]
+
+            if is_array:
+                argc = (
+                    0
+                    if previous is not None and previous.text == frame["open"]
+                    else frame["commas"] + 1
+                )
+
+                output.append(
+                    Token(
+                        TOKT_FUNC,
+                        "array",
+                        _build_array,
+                        argc
+                    )
+                )
+
+                continue
 
             if function is not None:
 

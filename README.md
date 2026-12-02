@@ -6,6 +6,21 @@
     
 When a json file is passed into the program, it will automatically load and save user defined variables and functions to this file.
 
+## Arrays
+
+Calcuterm supports array literals with square brackets:
+
+```text
+x = [1, 2, 3]
+sum(x)      -> 6
+mean(x)     -> 2
+max(x)      -> 3
+[1, 2, 3] * 2 -> [2, 4, 6]
+[[1, 2], [3, 4]] @ [[5], [6]] -> [[17], [39]]
+```
+
+You can still pass values directly as separate arguments (for example `sum(1, 2, 3)`).
+
 ## Commands
 
 "user definition" = user variable or user function
@@ -46,8 +61,8 @@ When a json file is passed into the program, it will automatically load and save
 | Name | Args | Description |
 | --- | --- | --- |
 | `abs` | 1 | Absolute value |
-| `min` | 2+ | Minimum value |
-| `max` | 2+ | Maximum value |
+| `min` | 1+ | Minimum value |
+| `max` | 1+ | Maximum value |
 | `sum` | 1+ | Sum of values |
 | `round` | 1-2 | Round to nearest integer or decimal places |
 | `pow` | 2-3 | Power function (x^y or pow(x,y,z)) |
@@ -188,6 +203,7 @@ When a json file is passed into the program, it will automatically load and save
 | `+` | Arithmetic | Addition | `5 + 3` |
 | `-` | Arithmetic | Subtraction | `5 - 3` |
 | `*` | Arithmetic | Multiplication | `5 * 3` |
+| `@` | Arithmetic | Matrix/vector multiplication | `[[1,2],[3,4]] @ [[5],[6]]` |
 | `/` | Arithmetic | Division | `5 / 3` |
 | `//` | Arithmetic | Floor division | `5 // 3` |
 | `%` | Arithmetic | Modulo | `5 % 3` |
