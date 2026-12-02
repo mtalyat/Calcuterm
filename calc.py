@@ -217,8 +217,8 @@ VARIABLES_BUILTIN = {
     # -------------------------
     # Angle conversions
     # -------------------------
-    "deg_to_rad": math.pi / 180,
-    "rad_to_deg": 180 / math.pi,
+    "d2r": math.pi / 180,
+    "r2d": 180 / math.pi,
 }
 
 def reset_builtin():
