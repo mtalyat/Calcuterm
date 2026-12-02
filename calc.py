@@ -3,6 +3,7 @@ import os
 import re
 import json
 import math
+import random
 import statistics
 import subprocess
 from typing import Any, Callable
@@ -197,6 +198,45 @@ def _matrix_multiply(left, right):
     raise ValueError("Matrix multiplication requires vectors or 2D matrices")
 
 
+def _require_non_negative_int(value, name):
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a non-negative integer")
+    if isinstance(value, float):
+        if not value.is_integer():
+            raise ValueError(f"{name} must be a non-negative integer")
+        value = int(value)
+    if not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer")
+    return value
+
+
+def _random_value(*args):
+    if len(args) == 0:
+        return random.random()
+    if len(args) == 1:
+        return random.uniform(0, args[0])
+    return random.uniform(args[0], args[1])
+
+
+def _random_seed(seed_value):
+    random.seed(seed_value)
+    return seed_value
+
+
+def _random_vector(length, *args):
+    length = _require_non_negative_int(length, "Vector length")
+    return [_random_value(*args) for _ in range(length)]
+
+
+def _random_matrix(rows, cols, *args):
+    rows = _require_non_negative_int(rows, "Matrix rows")
+    cols = _require_non_negative_int(cols, "Matrix columns")
+    return [
+        [_random_value(*args) for _ in range(cols)]
+        for _ in range(rows)
+    ]
+
+
 # (min args, max args, function)
 FUNCTIONS_BUILTIN = {
     # -------------------------
@@ -326,6 +366,15 @@ FUNCTIONS_BUILTIN = {
     # Interpolation
     # -------------------------
     "lerp":      (3, 3, lambda a, b, t: a + (b - a) * t),
+
+    # -------------------------
+    # Random
+    # -------------------------
+    "seed":      (1, 1, _random_seed),
+    "rand":      (0, 2, _random_value),
+    "randint":   (2, 2, random.randint),
+    "randvec":   (1, 3, _random_vector),
+    "randmat":   (2, 4, _random_matrix),
 }
 
 # Built-in variables
@@ -612,10 +661,20 @@ def shunting_yard(expression, variables = None):
                 and previous is not None
                 and previous.text == frame["open"]
             )
+            is_empty_function_call = (
+                frame["function"] is not None
+                and previous is not None
+                and previous.text == frame["open"]
+                and FUNCTIONS[frame["function"].text][0] == 0
+            )
             if (
                 previous is None
                 or previous.text == SYN_SEPARATOR
-                or (previous.text in SYN_OPEN and not is_empty_array)
+                or (
+                    previous.text in SYN_OPEN
+                    and not is_empty_array
+                    and not is_empty_function_call
+                )
             ):
                 raise ValueError("Missing expression or function argument")
 
@@ -651,7 +710,11 @@ def shunting_yard(expression, variables = None):
 
             if function is not None:
 
-                argc = frame["commas"] + 1
+                argc = (
+                    0
+                    if previous is not None and previous.text == frame["open"]
+                    else frame["commas"] + 1
+                )
 
                 min_args, max_args, _ = FUNCTIONS[function.text]
 

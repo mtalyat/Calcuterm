@@ -17,6 +17,9 @@ mean(x)     -> 2
 max(x)      -> 3
 [1, 2, 3] * 2 -> [2, 4, 6]
 [[1, 2], [3, 4]] @ [[5], [6]] -> [[17], [39]]
+seed(42)
+randvec(3, 0, 10) -> [6.39..., 0.25..., 2.75...]
+randmat(2, 2, -1, 1) -> [[...], [...]]
 ```
 
 You can still pass values directly as separate arguments (for example `sum(1, 2, 3)`).
@@ -181,6 +184,15 @@ You can still pass values directly as separate arguments (for example `sum(1, 2,
 | Name | Args | Description |
 | --- | --- | --- |
 | `lerp` | 3 | Linear interpolation between a and b by t |
+
+#### Random
+| Name | Args | Description |
+| --- | --- | --- |
+| `seed` | 1 | Seeds the random generator for repeatable output |
+| `rand` | 0-2 | Random float in [0,1), [0,max], or [min,max] |
+| `randint` | 2 | Random integer in [min,max] |
+| `randvec` | 1-3 | Random vector by length, with optional range |
+| `randmat` | 2-4 | Random matrix by rows/cols, with optional range |
 
 ## Operators
 
