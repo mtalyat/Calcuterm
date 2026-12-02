@@ -12,6 +12,7 @@ When a json file is passed into the program, it will automatically load and save
 
 | Name | Description |
 | --- | --- |
+| `help` | Lists the available sandbox commands. |
 | `quit` | Quits the program. |
 | `load <file.json>` | Loads all user definitions from the json file. Overwrites existing definitions if any. |
 | `save <file.json>` | Saves all user definitions to the json file. |

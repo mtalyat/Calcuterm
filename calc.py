@@ -7,6 +7,22 @@ import statistics
 import subprocess
 from typing import Any, Callable
 
+# Terminal presentation
+RESET = '\033[0m'
+BOLD = '\033[1m'
+CYAN = '\033[96m'
+BLUE = '\033[94m'
+GREEN = '\033[92m'
+YELLOW = '\033[93m'
+MAGENTA = '\033[95m'
+RED = '\033[91m'
+GRAY = '\033[90m'
+
+USE_COLOR = sys.stdout.isatty() and 'NO_COLOR' not in os.environ
+
+def color(code: str, text: str) -> str:
+    return f'{code}{text}{RESET}' if USE_COLOR else text
+
 # Constants
 NO_LIMIT = -1
 
@@ -668,9 +684,18 @@ def load_definitions(filename):
 def sandbox(auto_path = None):
     user_definitions = {}
 
-    print("\nExpression Sandbox")
-    print(f"Enter an expression to evaluate, or '{CMD_QUIT}' to exit.")
-    print("-" * 40)
+    if os.name == 'nt':
+        os.system('')
+
+    def print_header():
+        print()
+        print(color(CYAN + BOLD, '  CALCUTERM'))
+        print(color(GRAY, '  Expression workspace'))
+        print()
+        print(color(GRAY, '  ' + 'help' + ' for commands  |  ' + CMD_QUIT + ' to exit'))
+        print(color(GRAY, '  ' + '-' * 58))
+
+    print_header()
     
     
     def process_function(expression: str):
@@ -775,9 +800,9 @@ def sandbox(auto_path = None):
         nonlocal user_definitions
         for name in names:
             if name in user_definitions:
-                print(user_definitions[name])
+                print(f'  {color(YELLOW, user_definitions[name])}')
             else:
-                print(name)
+                print(f'  {color(MAGENTA, name)}')
             
     def load_vars(path: str):
         nonlocal user_definitions
@@ -802,15 +827,32 @@ def sandbox(auto_path = None):
 
         if command_argc > 0:
             command = command_argv[0]
-            if command == CMD_QUIT:
+            if command == 'help':
                 if command_argc != 1:
-                    print(f'Usage: {CMD_QUIT}')
+                    print(color(RED, '[error] Usage: help'))
                     return True
-                print("\nExiting sandbox.")
+                print()
+                print(color(CYAN + BOLD, '  Commands'))
+                print(f'  {color(YELLOW, "list")}              List variables')
+                print(f'  {color(YELLOW, "reset [name]")}      Reset variables')
+                print(f'  {color(YELLOW, "load <file>")}       Load definitions')
+                print(f'  {color(YELLOW, "save <file>")}       Save definitions')
+                print(f'  {color(YELLOW, "mode <deg|rad>")}    Change angle mode')
+                print(f'  {color(YELLOW, "hex <expression>")}  Format as hexadecimal')
+                print(f'  {color(YELLOW, "bin <expression>")}  Format as binary')
+                print(f'  {color(YELLOW, "clear")}             Clear the screen')
+                print(f'  {color(YELLOW, "quit")}              Exit Calcuterm')
+                print()
+                return True
+            elif command == CMD_QUIT:
+                if command_argc != 1:
+                    print(color(RED, f'[error] Usage: {CMD_QUIT}'))
+                    return True
+                print(color(GRAY, '\nExiting Calcuterm.'))
                 return None
             elif command == CMD_RESET:
                 if command_argc < 1 or command_argc > 2:
-                    print(f'Usage: {CMD_RESET} <variable?>')
+                    print(color(RED, f'[error] Usage: {CMD_RESET} <variable?>'))
                     return True
                 # Reset one var if name given, otherwise reset all
                 if command_argc == 2:
@@ -818,14 +860,16 @@ def sandbox(auto_path = None):
                     if var_name not in user_definitions:
                         raise KeyError(f'"{var_name}" is not a defined user variable')
                     delete_var(var_name)
+                    print(color(GREEN, f'[ok] Reset {var_name}'))
                 else:
                     # Delete all vars and user defs
                     user_definitions.clear()
                     reset_builtin()
+                    print(color(GREEN, '[ok] Reset all variables'))
                 return True
             elif command == CMD_LIST:
                 if command_argc < 1 or command_argc > 2:
-                    print(f'Usage: {CMD_LIST} <variable?>')
+                    print(color(RED, f'[error] Usage: {CMD_LIST} <variable?>'))
                     return True
                 # List one var if name given, otherwise list all
                 if command_argc == 2:
@@ -834,35 +878,44 @@ def sandbox(auto_path = None):
                         raise KeyError(f'"{var_name}" is not a defined user variable')
                     list_vars([var_name])
                 else:
-                    list_vars(list(user_definitions.keys()))
+                    print()
+                    if user_definitions:
+                        print(color(CYAN, '  Variables'))
+                        list_vars(list(user_definitions.keys()))
+                    else:
+                        print(color(GRAY, '  No variables defined'))
+                    print()
                 return True
             elif command == CMD_LOAD:
                 if command_argc != 2:
-                    print(f'Usage: {CMD_LOAD} <file_path>')
+                    print(color(RED, f'[error] Usage: {CMD_LOAD} <file_path>'))
                     return True
                 path = command_argv[1]
                 load_vars(path)
+                print(color(GREEN, f'[ok] Loaded {path}'))
                 return True
             elif command == CMD_SAVE:
                 if command_argc != 2:
-                    print(f'Usage: {CMD_SAVE} <file_path>')
+                    print(color(RED, f'[error] Usage: {CMD_SAVE} <file_path>'))
                     return True
                 path = command_argv[1]
                 save_vars(path)
+                print(color(GREEN, f'[ok] Saved {path}'))
                 return True
             elif command == CMD_CLEAR:
                 if command_argc != 1:
-                    print(f'Usage: {CMD_CLEAR}')
+                    print(color(RED, f'[error] Usage: {CMD_CLEAR}'))
                     return True
                 subprocess.run(OS_CLEAR, shell=True)
+                print_header()
                 return True
             elif command == CMD_MODE:
                 if command_argc != 2:
-                    print(f'Usage: {CMD_MODE} <{"|".join(MODES.keys())}>')
+                    print(color(RED, f'[error] Usage: {CMD_MODE} <{"|".join(MODES.keys())}>'))
                     return True
                 mode = command_argv[1]
                 if mode not in MODES:
-                    print(f'Invalid mode: "{mode}"')
+                    print(color(RED, f'[error] Invalid mode: "{mode}"'))
                     return True
                 set_mode(MODES[mode])
                 return True
@@ -871,7 +924,7 @@ def sandbox(auto_path = None):
                 results = calculate(expression)
                 format_func = CMDS_FORMAT[command]
                 formatted_results = [format_func(r) for r in results]
-                print(' '.join(formatted_results))
+                print(f'  {color(GREEN, "=")} {color(YELLOW, " ".join(formatted_results))}')
                 return True
                 
         return False
@@ -881,7 +934,8 @@ def sandbox(auto_path = None):
             
     while True:
         try:
-            expression = input("\n> ").strip()
+            prompt = f'{color(CYAN, ">")} '
+            expression = input(prompt).strip()
             if not expression:
                 continue
                 
@@ -898,15 +952,15 @@ def sandbox(auto_path = None):
             # Normal evaluation
             results = calculate(expression)
             if len(results) == 1:
-                print(f"= {results[0]}")
+                print(f'  {color(GREEN, "=")} {color(YELLOW, str(results[0]))}')
             else:
-                print(f"= [{', '.join(results)}]")
+                print(f'  {color(GREEN, "=")} {color(YELLOW, "[" + ", ".join(results) + "]")}')
 
         except (KeyError, ValueError, ZeroDivisionError, OverflowError) as e:
-            print(f"Error: {e}")
+            print(color(RED, f'[error] {e}'))
 
         except KeyboardInterrupt:
-            print("\n\nExiting sandbox.")
+            print(color(GRAY, '\nExiting Calcuterm.'))
             break
     
     if auto_path:
