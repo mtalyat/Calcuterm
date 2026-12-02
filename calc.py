@@ -30,10 +30,30 @@ CMD_SAVE = 'save'
 CMD_RESET = 'reset'
 CMD_LIST = 'list'
 CMD_CLEAR = 'clear'
+CMD_MODE = 'mode'
 CMDS_FORMAT = {
     'hex': lambda x: f'0x{x:X}',
     'bin': lambda x: f'0b{x:b}'
 }
+
+# Mode
+MODE_DEG = 0
+MODE_RAD = 1
+MODES = {
+    'deg': MODE_DEG,
+    'rad': MODE_RAD,
+}
+CURRENT_MODE = MODE_DEG
+CURRENT_MODE_MULTIPLIER = 1.0 # default is rads (1.0)
+
+def set_mode(mode: int):
+    global CURRENT_MODE, CURRENT_MODE_MULTIPLIER
+    CURRENT_MODE = mode
+    if mode == MODE_DEG:
+        CURRENT_MODE_MULTIPLIER = math.pi / 180.0 # deg to rad
+    else:
+        # default is radians
+        CURRENT_MODE_MULTIPLIER = 1.0 # rad to rad
 
 # Token types
 TOKT_VALUE = 0
@@ -108,25 +128,25 @@ FUNCTIONS_BUILTIN = {
     # -------------------------
     # Trigonometry
     # -------------------------
-    "sin":       (1, 1, math.sin),
-    "cos":       (1, 1, math.cos),
-    "tan":       (1, 1, math.tan),
+    "sin":       (1, 1, lambda x: math.sin(x * CURRENT_MODE_MULTIPLIER)),
+    "cos":       (1, 1, lambda x: math.cos(x * CURRENT_MODE_MULTIPLIER)),
+    "tan":       (1, 1, lambda x: math.tan(x * CURRENT_MODE_MULTIPLIER)),
 
-    "asin":      (1, 1, math.asin),
-    "acos":      (1, 1, math.acos),
-    "atan":      (1, 1, math.atan),
-    "atan2":     (2, 2, math.atan2),
+    "asin":      (1, 1, lambda x: math.asin(x) / CURRENT_MODE_MULTIPLIER),
+    "acos":      (1, 1, lambda x: math.acos(x) / CURRENT_MODE_MULTIPLIER),
+    "atan":      (1, 1, lambda x: math.atan(x) / CURRENT_MODE_MULTIPLIER),
+    "atan2":     (2, 2, lambda y, x: math.atan2(y, x) / CURRENT_MODE_MULTIPLIER),
 
     # -------------------------
     # Hyperbolic
     # -------------------------
-    "sinh":      (1, 1, math.sinh),
-    "cosh":      (1, 1, math.cosh),
-    "tanh":      (1, 1, math.tanh),
+    "sinh":      (1, 1, lambda x: math.sinh(x * CURRENT_MODE_MULTIPLIER)),
+    "cosh":      (1, 1, lambda x: math.cosh(x * CURRENT_MODE_MULTIPLIER)),
+    "tanh":      (1, 1, lambda x: math.tanh(x * CURRENT_MODE_MULTIPLIER)),
 
-    "asinh":     (1, 1, math.asinh),
-    "acosh":     (1, 1, math.acosh),
-    "atanh":     (1, 1, math.atanh),
+    "asinh":     (1, 1, lambda x: math.asinh(x) / CURRENT_MODE_MULTIPLIER),
+    "acosh":     (1, 1, lambda x: math.acosh(x) / CURRENT_MODE_MULTIPLIER),
+    "atanh":     (1, 1, lambda x: math.atanh(x) / CURRENT_MODE_MULTIPLIER),
 
     # -------------------------
     # Angle conversion
@@ -767,7 +787,7 @@ def sandbox(auto_path = None):
             if name in user_definitions:
                 delete_var(name)
             process_user(expr)
-        list_vars(loaded_definitions.keys())
+        list_vars(list(loaded_definitions.keys()))
         
     def save_vars(path: str):
         nonlocal user_definitions
@@ -814,7 +834,7 @@ def sandbox(auto_path = None):
                         raise KeyError(f'"{var_name}" is not a defined user variable')
                     list_vars([var_name])
                 else:
-                    list_vars(user_definitions.keys())
+                    list_vars(list(user_definitions.keys()))
                 return True
             elif command == CMD_LOAD:
                 if command_argc != 2:
@@ -835,6 +855,16 @@ def sandbox(auto_path = None):
                     print(f'Usage: {CMD_CLEAR}')
                     return True
                 subprocess.run(OS_CLEAR, shell=True)
+                return True
+            elif command == CMD_MODE:
+                if command_argc != 2:
+                    print(f'Usage: {CMD_MODE} <{"|".join(MODES.keys())}>')
+                    return True
+                mode = command_argv[1]
+                if mode not in MODES:
+                    print(f'Invalid mode: "{mode}"')
+                    return True
+                set_mode(MODES[mode])
                 return True
             elif command in CMDS_FORMAT:
                 expression = ' '.join(command_argv[1:])

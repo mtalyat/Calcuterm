@@ -20,6 +20,7 @@ When a json file is passed into the program, it will automatically load and save
 | `list` | List all user definitions. |
 | `list <name>` | List a specific user definition. |
 | `clear` | Clears the screen. |
+| `mode <deg|rad>` | Sets the angle mode to degrees or radians. Defaults to radians. |
 | `hex <expression>` | Prints the result of the expression as a hexidecimal number. |
 | `bin <expression>` | Prints the result of the expression as a binary number. |
 
